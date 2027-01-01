@@ -25,9 +25,32 @@ jobs:
   flake-check:
     uses: kattakath/.github/.github/workflows/nix-flake-check.yml@babb91de1264dbeb47906db67f8fc7879632645c # v1.6.0
 
+  # The plugin marketplace (.claude-plugin/marketplace.json + plugins/), through Anthropic's
+  # validate-plugins action at the pin skills and nix-egress use; the CLI version is pinned in
+  # .github/claude-cli-version.
+  plugin-validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Claude CLI pin
+        id: cli
+        run: |
+          v=$(tr -d '[:space:]' < .github/claude-cli-version)
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad .github/claude-cli-version: $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Validate marketplace and plugins
+        uses: anthropics/claude-plugins-community/.github/actions/validate-plugins@a727be1c7bd6064419b6f60d71993a19198adc17
+        with:
+          marketplace-path: .claude-plugin/marketplace.json
+          claude-cli-version: ${{ steps.cli.outputs.version }}
+
   gate:
     if: ${{ !cancelled() }}
-    needs: [gitleaks, flake-check]
+    needs: [gitleaks, flake-check, plugin-validate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -39,7 +62,7 @@ jobs:
         uses: kattakath/.github/actions/gate@babb91de1264dbeb47906db67f8fc7879632645c # v1.6.0
         with:
           needs: ${{ toJSON(needs) }}
-          expect: '{"gitleaks": true, "flake-check": true}'
+          expect: '{"gitleaks": true, "flake-check": true, "plugin-validate": true}'
 
   # `stable` is the last green main: consumers pin github:kattakath/nix-secrets/stable.
   # `!cancelled()` plus an explicit result, not the implicit success() (the reusable's header).

@@ -128,6 +128,17 @@
               inherit (b) clipboard;
             };
             module = ./modules/home/client.nix;
+            # The lego's Claude Code marketplace (.claude-plugin + plugins/), as ONE store path
+            # a consumer registers as a directory marketplace. Only those two trees: a change
+            # anywhere else in the repo does not move it.
+            marketplaceSrc = lib.fileset.toSource {
+              root = ./.;
+              fileset = lib.fileset.unions [
+                ./.claude-plugin
+                ./plugins
+              ];
+            };
+            totpPlugin = "${marketplaceSrc}/plugins/totp";
           in
           {
             repoKit = {
@@ -137,7 +148,13 @@
 
             # `pb-conceal` is deliberately NOT exported: it reaches a host through the module's
             # `home.packages`, and the `-clis` check below still builds it.
-            packages = lib.optionalAttrs isDarwin {
+            # `marketplace` is system-independent data, so it exists on every system.
+            packages = {
+              marketplace = pkgs.runCommandLocal "nix-secrets-marketplace" { } ''
+                cp -R ${marketplaceSrc} "$out"
+              '';
+            }
+            // lib.optionalAttrs isDarwin {
               inherit
                 set-secret
                 secret
@@ -189,6 +206,17 @@
               }
               # Need no Keychain and no macOS: they run on the Linux CI legs too.
               // {
+                # The totp plugin's guard and entry suites (plugins/totp/tests/run.sh).
+                totp-cases = import ./checks/totp-cases.nix {
+                  inherit pkgs;
+                  plugin = totpPlugin;
+                };
+                # The plugin's guard reads this lego's contract, never a copy (eval time).
+                totp-guard-contract = import ./checks/totp-guard-contract.nix {
+                  inherit pkgs lib;
+                  contract = cliContract;
+                  plugin = totpPlugin;
+                };
                 keychain-secrets-grammar-parse = import ./checks/grammar-parse.nix {
                   inherit pkgs indexGrammar indexService;
                   # The emitted loader, from a throwaway home-manager config. Darwin pkgs on

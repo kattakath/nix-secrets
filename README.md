@@ -156,6 +156,11 @@ The gated checks are `checks.aarch64-darwin.keychain-secrets-*` (see `flake.nix`
 them `-module` (the loader's `$BASH_ENV` wiring and sentinel, on a throwaway home-manager config)
 and `-clis` (builds every CLI, which is what runs shellcheck over them).
 
+The Claude Code plugin in `plugins/totp/` (marketplace `nix-secrets`, `.claude-plugin/`) has two
+checks on every system: `totp-cases` runs its `tests/run.sh` in the sandbox, reading the
+fixture `secret` packages from a store path one derivation builds; `totp-guard-contract`
+proves the guard reads `lib.cliContract` and copies none of its values.
+
 ## Backend — Secret Manager as the source of truth (ADR-004, off by default)
 
 The Keychain is a **fast local cache**; GCP Secret Manager is the **durable copy** — when you

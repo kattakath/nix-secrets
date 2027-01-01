@@ -17,10 +17,15 @@ What changed in the lift:
 - Import paths, for the new layout.
 - A new output, `lib.cliContract`: the contract as plain data. The `keychain-secrets-contract`
   check pins it to the copy rendered beside `bin/secret`.
-- `credential-guard-parity` stayed with nix-config: it compares this contract with a guard
-  that lives in another repository.
+- nix-config kept its guard-parity check at the lift: the guard it compared with this contract
+  still lived in another repository.
 - No option lost its default: every default here is generic (paths under `$HOME`, the backend
   off, the free-tier cap), and no personal fact or decision has a default (R1).
+
+`plugins/totp/` came from kattakath/skills' `plugins/totp` (version 1.2.4 there, 2.0.0 here)
+in the plan's Task 11. The guard and its contract now ship from one repository, so nix-config's
+guard-parity check became this repo's `totp-guard-contract`. skills' history keeps the
+plugin's commits before the move.
 
 nix-config's own history keeps the commits before the lift; the policy record is its
 `docs/secrets-and-keychain.md`.
